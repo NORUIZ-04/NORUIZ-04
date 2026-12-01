@@ -1,0 +1,44 @@
+name: Update profile tiles
+
+on:
+  schedule:
+    - cron: "37 0 * * *"      # every day at 06:07 IST
+  workflow_dispatch:           # run manually from the Actions tab
+  push:
+    branches: [main]
+    paths:
+      - "scripts/**"
+      - ".github/workflows/update-profile.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install fonttools brotli
+
+      - name: Generate tiles (private contributions counted, never named)
+        env:
+          PROFILE_TOKEN: ${{ secrets.PROFILE_TOKEN }}
+        run: |
+          if [ -z "$PROFILE_TOKEN" ]; then
+            echo "::error::Add a PROFILE_TOKEN secret (see SETUP.md)"; exit 1
+          fi
+          python scripts/generate.py
+
+      - name: Commit updated tiles
+        run: |
+          git config user.name  "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets/*.svg
+          git diff --cached --quiet || git commit -m "chore: refresh profile tiles"
+          git push
