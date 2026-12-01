@@ -17,10 +17,6 @@
 </p>
 
 <p align="center">
-  <img src="assets/chat.svg" width="100%" alt="Chat with bharath.agent: who are you, what have you worked on, how can I contact you" />
-</p>
-
-<p align="center">
   <img src="assets/stack.svg" width="100%" alt="Stack: PyTorch, TensorFlow, LangChain, Hugging Face, LLMs, RAG, Transformers, Python, Pandas, SQL, Power BI, JavaScript, TypeScript, React, Node.js, FastAPI, Rust, SEO, Web Crawling, Google Analytics, Git, Docker, Claude Code, Codex, Antigravity" />
 </p>
 

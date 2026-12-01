@@ -3,7 +3,7 @@
 Builds every SVG tile in assets/ for the NORUIZ-04 profile README.
 
 Live mode  : PROFILE_TOKEN env var set  -> pulls real stats (private contributions included)
-Preview    : no token              -> uses sample data so you can see the layout
+No token   : writes 'sync pending' placeholders. Numbers are never invented.
 
 Only COUNTS are ever written. Repository names never appear in any output.
 """
@@ -18,18 +18,6 @@ CFG = {
     "role": "AI Engineer  ·  Data Analyst",
     "tagline": ["I build LLM apps, RAG pipelines and agentic workflows,",
                 "clean messy data until it behaves, and ship with Claude Code & Codex."],
-    "chat": [
-        ("who are you?",
-         "I'm Bharath Kumar V, a fresher AI engineer from Chennai (happy to relocate anywhere). "
-         "I build LLM apps, RAG systems and agentic workflows, and I'm the person who actually enjoys cleaning the data first."),
-        ("what have you worked on?",
-         "RAG pipelines with vector search and embeddings · an emotion classifier fine-tuned from DistilBERT (on my Hugging Face) · "
-         "predictive ML on tabular data with XGBoost and scikit-learn · SEO, web crawling and Google Analytics tracking · "
-         "dashboards that explain model output in plain language."),
-        ("how can I contact you?",
-         "Email bharathkumarofficial0409@gmail.com or find me on LinkedIn as bharath-kumar-v-. "
-         "I'm open to work, so the buttons below go straight to me."),
-    ],
     "stack": [
         ("AI / ML", ["PyTorch", "TensorFlow", "LangChain", "Hugging Face", "LLMs", "RAG", "Transformers", "Scikit-learn", "XGBoost"]),
         ("DATA", ["Python", "Pandas", "NumPy", "SQL", "Jupyter", "Power BI", "Excel"]),
@@ -166,29 +154,16 @@ def fetch_live(token, login):
                 commits=cc["totalCommitContributions"], prs=cc["totalPullRequestContributions"],
                 weeks=weeks, days=days, langs=langs, today=now.date())
 
-def sample_data():
-    random.seed(4)
+def pending_data():
+    """No token yet: show honest placeholders, never invented numbers."""
     today = dt.date.today()
-    days, weeks = {}, []
-    for i in range(400, -1, -1):
-        d = today - dt.timedelta(days=i)
-        r = random.random()
-        c = 0 if (r < .12 and i > 50) else int(random.expovariate(1/4.2)) + 1
-        days[d.isoformat()] = c
-    last = [today - dt.timedelta(days=i) for i in range(364, -1, -1)]
-    # pad to week columns starting Sunday
-    first = last[0] - dt.timedelta(days=(last[0].weekday() + 1) % 7)
-    cur, wk = first, []
-    while cur <= today:
-        wk.append(days.get(cur.isoformat(), 0)); cur += dt.timedelta(days=1)
-        if len(wk) == 7: weeks.append(wk); wk = []
-    if wk: weeks.append(wk)
-    langs = {"Python": [5200, "#3572A5"], "TypeScript": [2100, "#3178c6"], "JavaScript": [1500, "#f1e05a"],
-             "Jupyter Notebook": [1100, "#DA5B0B"], "Rust": [520, "#dea584"], "HTML": [300, "#e34c26"]}
-    yr = sum(v for k, v in days.items() if k.startswith(str(today.year)))
-    return dict(year=today.year, total=yr, commits=int(yr*.78), prs=int(yr*.06), weeks=weeks, days=days, langs=langs, today=today)
+    return dict(pending=True, year=today.year, total=None, commits=None, prs=None,
+                weeks=[[0] * 7 for _ in range(53)], days={}, langs={}, today=today)
+
+def n(v): return "—" if v is None else f"{v:,}"
 
 def streaks(days, today):
+    if not days: return None, None
     cur = 0; d = today
     if days.get(d.isoformat(), 0) == 0:  # today not counted yet -> start from yesterday
         d -= dt.timedelta(days=1)
@@ -199,6 +174,37 @@ def streaks(days, today):
         run = run + 1 if days[k] > 0 else 0
         best = max(best, run)
     return cur, best
+
+# ---------------------------------------------------------------- icons
+ICONS = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "icons.json")))
+# brand colours that are too dark on the dark tiles
+ICON_COLOR = {"Pandas": "#E70488", "NumPy": "#4DABCF", "Rust": "#DEA584", "Docker": "#2496ED", "LangChain": "#7FC8FF"}
+# simple drawn icons for tools without a logo (24x24, stroked)
+GLYPH = {
+    "LLMs": ("M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2z", "#d4ff4f"),
+    "RAG": ("M5 3h9l5 5v13H5z M14 3v5h5 M8 13h8 M8 17h5", "#9d7bff"),
+    "XGBoost": ("M12 4v5 M12 9l-6 6 M12 9l6 6 M6 15v4 M18 15v4 M12 4h0", "#40c4aa"),
+    "SQL": ("M4 6c0 1.7 3.6 3 8 3s8-1.3 8-3-3.6-3-8-3-8 1.3-8 3v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6 M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3", "#4fa3ff"),
+    "Power BI": ("M5 20v-7 M10 20V8 M15 20v-9 M20 20V4", "#F2C811"),
+    "Excel": ("M3 4h18v16H3z M3 10h18 M3 15h18 M9 4v16", "#21A366"),
+    "REST APIs": ("M8 3C6 3 5 4 5 6v3c0 1.2-.8 2.2-2 3 1.2.8 2 1.8 2 3v3c0 2 1 3 3 3 M16 3c2 0 3 1 3 3v3c0 1.2.8 2.2 2 3-1.2.8-2 1.8-2 3v3c0 2-1 3-3 3", "#ff9d5c"),
+    "SEO": ("M10.5 3.5a7 7 0 1 0 0 14 7 7 0 0 0 0-14z M15.5 15.5L21 21 M7 12l2.5-2.5 2 2L14.5 8", "#5fd38d"),
+    "Web Crawling": ("M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z M3 12h18 M12 3c-2.8 2.5-4 5.5-4 9s1.2 6.5 4 9 M12 3c2.8 2.5 4 5.5 4 9s-1.2 6.5-4 9", "#7aa2ff"),
+    "Web Tracking": ("M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z M12 7.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9z M12 11v2", "#ff6b8b"),
+    "Codex": ("M3 5h18v14H3z M7 10l3 2.5L7 15 M12.5 15H17", "#e6e6e6"),
+    "Antigravity": ("M12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z M2.5 12c0-2 4.3-3.6 9.5-3.6s9.5 1.6 9.5 3.6-4.3 3.6-9.5 3.6S2.5 14 2.5 12z", "#4285F4"),
+}
+
+def icon(name, x, y, size=16):
+    sc = size / 24
+    if name in ICONS:
+        col = ICON_COLOR.get(name, ICONS[name]["color"])
+        return f"<path transform='translate({x},{y}) scale({sc:.4f})' d='{ICONS[name]['path']}' fill='{col}'/>"
+    if name in GLYPH:
+        d, col = GLYPH[name]
+        return (f"<path transform='translate({x},{y}) scale({sc:.4f})' d='{d}' fill='none' stroke='{col}' "
+                f"stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/>")
+    return f"<circle cx='{x+size/2}' cy='{y+size/2}' r='{size/4}' fill='#9d7bff'/>"
 
 # ---------------------------------------------------------------- tiles
 def hero(data):
@@ -213,12 +219,12 @@ def hero(data):
             f"<circle cx='{28+nm_w+name_size*.2}' cy='{100+name_size*.15-name_size*.1}' r='{name_size*.13}' fill='{C['lime']}' class='pulse'/>"
             f"<text x='28' y='150' class='t' font-size='19' font-weight='600' fill='{C['purple']}'>{esc(CFG['role'])}</text>"
             + "".join(f"<text x='28' y='{186+i*24}' class='t' font-size='15.5' fill='{C['sub']}'>{esc(t)}</text>" for i, t in enumerate(CFG["tagline"])))
-    num = f"{data['total']:,}"
+    num = n(data["total"])
     ns = 60
     while tw(num, "UB", ns) > 300 - 52: ns -= 2
     right = (label(26, 40, f"contributions · {data['year']}", "#3c4a00") +
              f"<text x='26' y='{150}' class='u num' font-size='{ns}' letter-spacing='-3' fill='{C['ink']}'>{num}</text>"
-             f"<text x='26' y='190' class='t' font-size='15' font-weight='600' fill='{C['ink']}'>mostly private, all real</text>"
+             f"<text x='26' y='190' class='t' font-size='15' font-weight='600' fill='{C['ink']}'>{'first sync pending…' if data.get('pending') else 'mostly private, all real'}</text>"
              f"<text x='26' y='240' class='m' font-size='11' fill='#3c4a00'>counts only · repo names stay hidden</text>")
     body = (f"<defs><linearGradient id='hg' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='#1d1a33'/><stop offset='1' stop-color='#14131c'/></linearGradient></defs>"
             + tile(0, 0, lw, h, grad="hg", inner=left) + tile(lw + 12, 0, W - lw - 12, h, fill=C["lime"], stroke=False, delay=.15, inner=right))
@@ -227,8 +233,9 @@ def hero(data):
 
 def stats(data):
     cur, best = streaks(data["days"], data["today"])
-    items = [("current streak", f"{cur} days", True), ("longest streak", f"{best} days", False),
-             (f"commits · {data['year']}", f"{data['commits']:,}", False), (f"pull requests · {data['year']}", f"{data['prs']:,}", False)]
+    days_ = lambda v: "—" if v is None else f"{v} day" + ("" if v == 1 else "s")
+    items = [("current streak", days_(cur), True), ("longest streak", days_(best), False),
+             (f"commits · {data['year']}", n(data["commits"]), False), (f"pull requests · {data['year']}", n(data["prs"]), False)]
     h = 128; w = (W - 36) / 4; body = ""
     for i, (lab, val, flame) in enumerate(items):
         vs = 34
@@ -287,70 +294,29 @@ def city_and_langs(data):
                  f"<text x='44' y='{y}' class='t' font-size='15' fill='{C['text']}'>{esc(nm)}</text>"
                  f"<text x='{rw-24}' y='{y}' text-anchor='end' class='m' font-size='13' fill='{C['mute']}'>{100*sz/tot:.1f}%</text>"
                  f"<rect x='44' y='{y+9}' width='{(rw-68)*sz/top6[0][1][0]:.1f}' height='3' rx='1.5' fill='{col}' opacity='.5' class='grow' style='animation-delay:{.6+i*.08:.2f}s'/></g>")
+    if not top6:
+        rows = f"<text x='24' y='120' class='t' font-size='15' fill='{C['mute']}'>syncing from your repos…</text>"
     rightin = label(24, 38, "top languages") + f"<g class='grow' style='animation-delay:.4s'>{seg}</g>" + rows
+    if data.get("pending"):
+        leftin += f"<text x='{lw/2}' y='{h/2+10}' text-anchor='middle' class='m' font-size='13' fill='{C['sub']}'>first sync pending, real data arrives after the workflow runs</text>"
     body = tile(0, 0, lw, h, inner=leftin, delay=.05) + tile(lw + 12, 0, rw, h, inner=rightin, delay=.15)
     css = (".bar{transform-box:fill-box;transform-origin:50% 100%;animation:rise .8s cubic-bezier(.2,.9,.3,1.2) both}"
            "@keyframes rise{from{transform:scaleY(0)}to{transform:scaleY(1)}}"
            ".grow{transform-box:fill-box;transform-origin:0 50%;animation:g 1s cubic-bezier(.2,.8,.2,1) both}@keyframes g{from{transform:scaleX(0)}}")
     save("city.svg", svg(h, body, ("SG", "JB"), css))
 
-def chat():
-    pad = 28; bw = 640; fs = 15.5; lh = 23
-    y = 86; parts = []; T = 26.0  # loop length (s)
-    t = .6
-    for q, a in CFG["chat"]:
-        qw = tw(q, "SG", fs) + 32
-        start = t
-        parts.append((start, f"<g transform='translate({W-pad-qw},{y})'><rect width='{qw}' height='42' rx='16' fill='#2b2b38'/>"
-                             f"<text x='16' y='27' class='t' font-size='{fs}' fill='{C['text']}'>{esc(q)}</text></g>"))
-        y += 58; t += 1.4
-        # typing dots (show then hide)
-        dots = "".join(f"<circle cx='{pad+8+i*14}' cy='{y+10}' r='4' fill='{C['mute']}' class='bounce' style='animation-delay:{i*.15}s'/>" for i in range(3))
-        parts.append((t, dots, t + 1.3))
-        t += 1.3
-        lines = wrap(a, "SG", fs, bw)
-        txt = "".join(f"<text x='{pad+18}' y='{y+26+i*lh}' class='t' font-size='{fs}' fill='{C['sub']}'>{esc(l)}</text>" for i, l in enumerate(lines))
-        bh = 16 + len(lines) * lh
-        parts.append((t, f"<rect x='{pad}' y='{y}' width='3' height='{bh}' rx='1.5' fill='{C['lime']}'/>{txt}"))
-        y += bh + 26; t += 2.2
-    h = y + 70
-    # build keyframes so everything stays visible until the loop restarts
-    css = [".bounce{animation:b 1s ease-in-out infinite}@keyframes b{50%{transform:translateY(-4px)}}"]
-    body = []
-    for i, p in enumerate(parts):
-        st = p[0] / T * 100
-        if len(p) == 3:  # temporary (typing dots)
-            en = p[2] / T * 100
-            css.append(f"@keyframes k{i}{{0%,{st:.2f}%{{opacity:0}}{st+.5:.2f}%,{en-.5:.2f}%{{opacity:1}}{en:.2f}%,100%{{opacity:0}}}}")
-        else:
-            css.append(f"@keyframes k{i}{{0%,{st:.2f}%{{opacity:0;transform:translateY(8px)}}{st+2:.2f}%,94%{{opacity:1;transform:none}}100%{{opacity:0}}}}")
-        css.append(f".k{i}{{animation:k{i} {T}s linear infinite}}")
-        body.append(f"<g class='k{i}'>{p[1]}</g>")
-    head = (f"<rect x='{pad}' y='24' width='36' height='36' rx='10' fill='url(#ag)'/>"
-            f"<text x='{pad+50}' y='40' class='t' font-size='16' font-weight='600' fill='{C['text']}'>bharath.agent</text>"
-            f"<text x='{pad+50}' y='57' class='m' font-size='11' fill='{C['mute']}'>ask me anything · replies in &lt; 24h</text>"
-            f"<circle cx='{W-pad-62}' cy='41' r='4' fill='{C['lime']}' class='pulse'/><text x='{W-pad}' y='45' text-anchor='end' class='m' font-size='12' fill='{C['lime']}'>online</text>"
-            f"<line x1='{pad}' x2='{W-pad}' y1='74' y2='74' stroke='{C['line']}'/>")
-    foot = (f"<rect x='{pad}' y='{h-58}' width='{W-2*pad}' height='40' rx='12' fill='none' stroke='{C['chipline']}'/>"
-            f"<text x='{pad+16}' y='{h-33}' class='t' font-size='14' fill='{C['mute']}'>Message Bharath…  (the buttons below actually work)</text>"
-            f"<rect x='{W-pad-44}' y='{h-52}' width='34' height='28' rx='8' fill='{C['purple']}'/><text x='{W-pad-27}' y='{h-32}' text-anchor='middle' class='t' font-size='15' font-weight='600' fill='#111'>↑</text>")
-    css.append(".pulse{animation:p 1.6s ease-in-out infinite}@keyframes p{50%{opacity:.2}}")
-    full = (f"<defs><linearGradient id='ag' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='{C['purple']}'/><stop offset='1' stop-color='{C['lime']}'/></linearGradient></defs>"
-            f"<rect x='.5' y='.5' width='{W-1}' height='{h-1}' rx='20' fill='{C['bg']}' stroke='{C['line']}'/>" + head + "".join(body) + foot)
-    save("chat.svg", svg(h, full, ("SG", "JB"), "".join(css)))
-
 def stack():
-    pad = 24; x0 = 150; y = 68; rows = []; k = 0
+    pad = 24; x0 = 160; y = 64; rows = []; k = 0
     for grp, items in CFG["stack"]:
         x = x0; line = [f"<text x='{pad}' y='{y+20}' class='m' font-size='11' letter-spacing='2' fill='{C['purple']}'>{esc(grp)}</text>"]
         for it in items:
-            cw = tw(it, "SG", 14) + 24
+            cw = tw(it, "SG", 14) + 24 + 22
             if x + cw > W - pad:
-                x = x0; y += 40
+                x = x0; y += 38
             line.append(f"<g class='pop' style='animation-delay:{.3+k*.035:.3f}s'><rect x='{x}' y='{y}' width='{cw:.1f}' height='30' rx='9' fill='{C['chip']}' stroke='{C['chipline']}'/>"
-                        f"<text x='{x+12}' y='{y+20}' class='t' font-size='14' fill='#ddd8ff'>{esc(it)}</text></g>")
+                        + icon(it, x + 11, y + 7) + f"<text x='{x+34}' y='{y+20}' class='t' font-size='14' fill='#ddd8ff'>{esc(it)}</text></g>")
             x += cw + 8; k += 1
-        rows.append("".join(line)); y += 48
+        rows.append("".join(line)); y += 46
     h = y + 6
     inner = label(pad, 38, "stack") + "".join(rows)
     css = ".pop{opacity:0;animation:pop .5s cubic-bezier(.2,.9,.3,1.3) forwards}@keyframes pop{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}"
@@ -388,9 +354,9 @@ def main():
         print("live mode: fetching stats for", CFG["login"])
         data = fetch_live(token, CFG["login"])
     else:
-        print("preview mode (no PROFILE_TOKEN): using sample data")
-        data = sample_data()
-    hero(data); stats(data); city_and_langs(data); chat(); stack(); quotes(); buttons()
+        print("no PROFILE_TOKEN: writing 'sync pending' placeholders (no invented numbers)")
+        data = pending_data()
+    hero(data); stats(data); city_and_langs(data); stack(); quotes(); buttons()
 
 if __name__ == "__main__":
     main()
