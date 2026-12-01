@@ -13,7 +13,7 @@
 </p>
 
 <p align="center">
-  <img src="assets/city.svg" width="100%" alt="3D contribution skyline for the last 365 days and top languages" />
+  <img src="assets/activity.svg" width="100%" alt="Last 3 months of contributions with daily counts, top languages, and the full year calendar" />
 </p>
 
 <p align="center">

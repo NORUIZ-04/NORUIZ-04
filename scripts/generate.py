@@ -31,6 +31,7 @@ CFG = {
         "Fresher by experience. Senior by number of open browser tabs.",
     ],
     "exclude_langs": [],   # e.g. ["Jupyter Notebook", "HTML"] to hide from the languages tile
+    "activity": "side",    # "side" (3 months + languages, full year below) | "3months" | "both" | "year"
 }
 # =================================================================
 
@@ -251,64 +252,6 @@ def stats(data):
     css = ".pulse{animation:p 1.4s ease-in-out infinite}@keyframes p{50%{opacity:.2;r:8px}}"
     save("stats.svg", svg(h, body, ("SG", "JB", "UB"), css))
 
-def city_and_langs(data):
-    h = 380; lw = 588
-    weeks = data["weeks"][-53:]
-    nz = sorted(c for wk in weeks for c in wk if c > 0) or [1]
-    q = [nz[int(len(nz) * p)] for p in (.25, .5, .75)]
-    def lvl(c): return 0 if c == 0 else 1 if c <= q[0] else 2 if c <= q[1] else 3 if c <= q[2] else 4
-    top = ["#2a2440", "#3d2f7a", "#6a4cd6", "#9d7bff", "#d4ff4f"]
-    sd1 = ["#1c182c", "#2a2058", "#4a35a0", "#7457d9", "#a4cc2a"]
-    sd2 = ["#151222", "#211a45", "#3a2a80", "#5d45b8", "#86a91e"]
-    s = 9.0; mx = max(nz)
-    bars = []
-    for wi, wk in enumerate(weeks):
-        for di, c in enumerate(wk):
-            L = lvl(c); hh = 2 if c == 0 else 6 + 40 * math.sqrt(c / mx)
-            x = (wi - di) * s; y = (wi + di) * s * .5
-            bars.append(
-                f"<g class='bar' style='animation-delay:{.4 + wi*.025:.3f}s'>"
-                f"<polygon points='{x:.1f},{y-hh:.1f} {x+s:.1f},{y+s*.5-hh:.1f} {x:.1f},{y+s-hh:.1f} {x-s:.1f},{y+s*.5-hh:.1f}' fill='{top[L]}'/>"
-                f"<polygon points='{x-s:.1f},{y+s*.5-hh:.1f} {x:.1f},{y+s-hh:.1f} {x:.1f},{y+s:.1f} {x-s:.1f},{y+s*.5:.1f}' fill='{sd1[L]}'/>"
-                f"<polygon points='{x:.1f},{y+s-hh:.1f} {x+s:.1f},{y+s*.5-hh:.1f} {x+s:.1f},{y+s*.5:.1f} {x:.1f},{y+s:.1f}' fill='{sd2[L]}'/></g>")
-    # bounds: x in [-6s-s, 53s+s], y in [-46, (53+6)s/2+s]
-    minx, maxx = -7 * s, len(weeks) * s + s
-    miny, maxy = -48, (len(weeks) + 6) * s * .5 + s
-    sc = min((lw - 48) / (maxx - minx), (h - 110) / (maxy - miny))
-    ox = 24 + ((lw - 48) - (maxx - minx) * sc) / 2 - minx * sc
-    oy = 70 - miny * sc
-    legend = "".join(f"<rect x='{lw-150+i*16}' y='{h-36}' width='11' height='11' rx='2' fill='{top[i]}'/>" for i in range(5))
-    leftin = (label(24, 38, f"{data['year']} in 3D · last 365 days") +
-              f"<g transform='translate({ox:.1f},{oy:.1f}) scale({sc:.3f})'>{''.join(bars)}</g>" +
-              f"<text x='{lw-190}' y='{h-26}' class='m' font-size='10' fill='{C['mute']}'>less</text>{legend}"
-              f"<text x='{lw-68}' y='{h-26}' class='m' font-size='10' fill='{C['mute']}'>more</text>"
-              f"<text x='24' y='{h-26}' class='m' font-size='10' fill='{C['mute']}'>private work = counts only</text>")
-    # languages
-    tot = sum(v[0] for v in data["langs"].values()) or 1
-    top6 = [kv for kv in sorted(data["langs"].items(), key=lambda kv: -kv[1][0]) if kv[1][0] / tot >= .005][:6]
-    rw = W - lw - 12
-    seg, x0, rows = "", 24, ""
-    barw = rw - 48
-    for i, (nm, (sz, col)) in enumerate(top6):
-        pw = barw * sz / sum(v[1][0] for v in top6)
-        seg += f"<rect x='{x0:.1f}' y='62' width='{max(pw-2,1):.1f}' height='10' rx='3' fill='{col}'/>"
-        x0 += pw
-        y = 112 + i * 40
-        rows += (f"<g class='in' style='animation-delay:{.5+i*.08:.2f}s'><circle cx='30' cy='{y-5}' r='5' fill='{col}'/>"
-                 f"<text x='44' y='{y}' class='t' font-size='15' fill='{C['text']}'>{esc(nm)}</text>"
-                 f"<text x='{rw-24}' y='{y}' text-anchor='end' class='m' font-size='13' fill='{C['mute']}'>{100*sz/tot:.1f}%</text>"
-                 f"<rect x='44' y='{y+9}' width='{(rw-68)*sz/top6[0][1][0]:.1f}' height='3' rx='1.5' fill='{col}' opacity='.5' class='grow' style='animation-delay:{.6+i*.08:.2f}s'/></g>")
-    if not top6:
-        rows = f"<text x='24' y='120' class='t' font-size='15' fill='{C['mute']}'>syncing from your repos…</text>"
-    rightin = label(24, 38, "top languages · per repo") + f"<g class='grow' style='animation-delay:.4s'>{seg}</g>" + rows
-    if data.get("pending"):
-        leftin += f"<text x='{lw/2}' y='{h/2+10}' text-anchor='middle' class='m' font-size='13' fill='{C['sub']}'>first sync pending, real data arrives after the workflow runs</text>"
-    body = tile(0, 0, lw, h, inner=leftin, delay=.05) + tile(lw + 12, 0, rw, h, inner=rightin, delay=.15)
-    css = (".bar{transform-box:fill-box;transform-origin:50% 100%;animation:rise .8s cubic-bezier(.2,.9,.3,1.2) both}"
-           "@keyframes rise{from{transform:scaleY(0)}to{transform:scaleY(1)}}"
-           ".grow{transform-box:fill-box;transform-origin:0 50%;animation:g 1s cubic-bezier(.2,.8,.2,1) both}@keyframes g{from{transform:scaleX(0)}}")
-    save("city.svg", svg(h, body, ("SG", "JB"), css))
-
 def stack():
     pad = 24; x0 = 160; y = 64; rows = []; k = 0
     for grp, items in CFG["stack"]:
@@ -339,6 +282,184 @@ def quotes():
     inner = (f"<text x='30' y='70' class='u' font-size='54' fill='{C['lime']}'>“</text>" + "".join(body))
     save("quote.svg", svg(h, tile(0, 0, W, h, inner=inner), ("SG", "UB"), "".join(css)))
 
+# ---------------------------------------------------------------- activity calendars
+LVF = ["#221f30", "#3d2f7a", "#6a4cd6", "#9d7bff", "#d4ff4f"]      # cell fills, low -> high
+LVT = ["#55516b", "#e9e5ff", "#ffffff", "#ffffff", "#111111"]      # number colour per level
+
+def _levels(vals):
+    nz = sorted(v for v in vals if v > 0)
+    if not nz: return lambda c: 0
+    q = [nz[min(len(nz) - 1, int(len(nz) * p))] for p in (.25, .5, .75)]
+    return lambda c: 0 if c == 0 else 1 if c <= q[0] else 2 if c <= q[1] else 3 if c <= q[2] else 4
+
+def _grid(data, start, today):
+    """columns = weeks (Mon..Sun). returns list of (col, row, date, count)."""
+    start = start - dt.timedelta(days=start.weekday())
+    cells, d = [], start
+    while d <= today:
+        cells.append(((d - start).days // 7, d.weekday(), d, data["days"].get(d.isoformat(), 0)))
+        d += dt.timedelta(days=1)
+    return cells
+
+def _month_labels(cells, x0, step, y, min_gap=2):
+    out, seen, last = [], set(), -99
+    for col, row, d, c in cells:
+        key = (d.year, d.month)
+        if key in seen: continue
+        if d.day <= 7 or not seen:
+            seen.add(key)
+            if col - last < min_gap:
+                out.pop() if out and d.day <= 7 else None   # a full month wins over the partial one before it
+                if out and col - last < min_gap and not (d.day <= 7): continue
+            last = col
+            out.append(f"<text x='{x0 + col*step:.1f}' y='{y}' class='m' font-size='12' fill='{C['sub']}'>{d.strftime('%b')}</text>")
+    return "".join(out)
+
+def _day_labels(x, y0, step, cs):
+    return "".join(f"<text x='{x}' y='{y0 + r*step + cs/2 + 4:.1f}' class='m' font-size='10' fill='{C['mute']}'>{t}</text>"
+                   for r, t in ((0, "Mon"), (2, "Wed"), (4, "Fri"), (6, "Sun")))
+
+def _legend(x_right, y):
+    sq = "".join(f"<rect x='{x_right - 38 - (5-i)*16}' y='{y-10}' width='12' height='12' rx='3' fill='{LVF[i]}'/>" for i in range(5))
+    return (f"<text x='{x_right - 38 - 5*16 - 8}' y='{y}' text-anchor='end' class='m' font-size='11' fill='{C['mute']}'>less</text>{sq}"
+            f"<text x='{x_right}' y='{y}' text-anchor='end' class='m' font-size='11' fill='{C['mute']}'>more</text>")
+
+def _header(total, text, right, pending, w=W, stacked=False):
+    num = n(total)
+    rt = esc('first sync pending…' if pending else right)
+    out = (f"<text x='24' y='52' class='u' font-size='28' letter-spacing='-1' fill='{C['text']}'>{num}</text>"
+           f"<text x='{30 + tw(num, 'UB', 28) - len(num)}' y='51' class='m' font-size='14' fill='{C['sub']}'>{esc(text)}</text>")
+    if stacked:
+        return out + f"<text x='24' y='76' class='m' font-size='12' fill='{C['lime']}'>{rt}</text>"
+    return out + f"<text x='{w-24}' y='50' text-anchor='end' class='m' font-size='12' fill='{C['lime']}'>{rt}</text>"
+
+def _three_months(data, y_off, delay0=0, x_off=0, w=W):
+    today = data["today"]; pend = data.get("pending")
+    cells = _grid(data, today - dt.timedelta(days=89), today)
+    ncol = cells[-1][0] + 1
+    narrow = w < W
+    lx = 24; gx = 58 if narrow else 64; avail = w - gx - 24
+    step = min(58, avail / ncol); cs = step - (5 if narrow else 6)
+    lvl = _levels([c for *_, c in cells])
+    total = sum(c for *_, c in cells)
+    best = max(cells, key=lambda t: t[3])
+    right = f"busiest day · {best[3]} on {best[2].strftime('%b %d')}" if best[3] else ""
+    y0 = 122 if narrow else 104; ml = 104 if narrow else 86
+    parts = [_header(None if pend else total, "contributions · last 3 months" if narrow else "contributions in the last 3 months", right, pend, w, narrow),
+             _month_labels(cells, gx, step, ml), _day_labels(lx, y0, step, cs)]
+    fs = 13 if cs >= 40 else 11
+    for col, row, d, c in cells:
+        L = lvl(c); x = gx + col*step; y = y0 + row*step
+        parts.append(f"<g class='cell' style='animation-delay:{delay0 + .25 + col*.04:.2f}s'>"
+                     f"<rect x='{x:.1f}' y='{y:.1f}' width='{cs:.1f}' height='{cs:.1f}' rx='{7 if narrow else 9}' fill='{LVF[L]}'/>"
+                     f"<text x='{x+cs/2:.1f}' y='{y+cs/2+fs*.36:.1f}' text-anchor='middle' class='m' font-size='{fs}' "
+                     f"font-weight='700' fill='{LVT[L]}'>{c}</text></g>")
+    h = y0 + 7*step + 40
+    parts.append(f"<text x='24' y='{h-22}' class='m' font-size='11' fill='{C['mute']}'>{'per day · counts only' if narrow else 'contributions per day · private work counted, never named'}</text>")
+    parts.append(_legend(w - 24, h - 22))
+    return tile(x_off, y_off, w, h, inner="".join(parts), delay=delay0), h
+
+def _full_year(data, y_off, delay0=0):
+    today = data["today"]; pend = data.get("pending")
+    cells = _grid(data, today - dt.timedelta(days=364), today)
+    ncol = cells[-1][0] + 1
+    gx = 64; avail = W - gx - 24
+    step = avail / ncol; cs = step - 3
+    lvl = _levels([c for *_, c in cells])
+    total = sum(c for *_, c in cells)
+    months = {}
+    for _, _, d, c in cells:
+        if d >= today - dt.timedelta(days=364):
+            months[(d.year, d.month)] = months.get((d.year, d.month), 0) + c
+    active = sum(1 for *_, c in cells if c)
+    bm = max(months.items(), key=lambda kv: kv[1]) if months else None
+    right = f"{active} active days · best month {dt.date(*bm[0], 1).strftime('%b')} ({bm[1]})" if bm and bm[1] else ""
+    y0 = 100; parts = [_header(None if pend else total, "contributions in the last year", right, pend),
+                       _month_labels(cells, gx, step, 86, 3), _day_labels(24, y0, step, cs)]
+    for col, row, d, c in cells:
+        if d < today - dt.timedelta(days=364): continue
+        L = lvl(c)
+        parts.append(f"<rect class='cell' style='animation-delay:{delay0 + .2 + col*.015:.3f}s' x='{gx+col*step:.1f}' y='{y0+row*step:.1f}' "
+                     f"width='{cs:.1f}' height='{cs:.1f}' rx='3' fill='{LVF[L]}'/>")
+    # monthly totals under the grid
+    yb = y0 + 7*step + 24; seen = set()
+    for col, row, d, c in cells:
+        k = (d.year, d.month)
+        if k in seen or (d.day > 7 and seen): continue
+        seen.add(k)
+        if k in months and gx + col*step < W - 40:
+            v = months[k]
+            parts.append(f"<text x='{gx+col*step:.1f}' y='{yb}' class='m' font-size='11' "
+                         f"fill='{C['lime'] if bm and k == bm[0] and v else C['sub']}'>{'—' if pend else v}</text>")
+    parts.append(f"<text x='24' y='{yb}' class='m' font-size='10' fill='{C['mute']}'>month</text>")
+    h = yb + 44
+    parts.append(f"<text x='24' y='{h-22}' class='m' font-size='11' fill='{C['mute']}'>last 365 days · private work counted, never named</text>")
+    parts.append(_legend(W - 24, h - 22))
+    return tile(0, y_off, W, h, inner="".join(parts), delay=delay0), h
+
+def _langs_tall(data, x_off, w, h, delay0=0):
+    tot = sum(v[0] for v in data["langs"].values()) or 1
+    top = [kv for kv in sorted(data["langs"].items(), key=lambda kv: -kv[1][0]) if kv[1][0] / tot >= .005][:7]
+    s6 = sum(v[1][0] for v in top) or 1
+    seg, x0, rows, barw = "", 24, "", w - 48
+    for nm, (sz, col) in top:
+        pw = barw * sz / s6
+        seg += f"<rect x='{x0:.1f}' y='62' width='{max(pw-2,1):.1f}' height='10' rx='3' fill='{col}'/>"; x0 += pw
+    gap = min(44, (h - 130) / max(len(top), 1))
+    for i, (nm, (sz, col)) in enumerate(top):
+        y = 112 + i * gap
+        rows += (f"<g class='in' style='animation-delay:{delay0+.5+i*.08:.2f}s'><circle cx='30' cy='{y-5}' r='5' fill='{col}'/>"
+                 f"<text x='44' y='{y}' class='t' font-size='15' fill='{C['text']}'>{esc(nm)}</text>"
+                 f"<text x='{w-24}' y='{y}' text-anchor='end' class='m' font-size='13' fill='{C['mute']}'>{100*sz/tot:.1f}%</text>"
+                 f"<rect x='44' y='{y+9}' width='{(w-68)*sz/top[0][1][0]:.1f}' height='3' rx='1.5' fill='{col}' opacity='.5' class='grow' style='animation-delay:{delay0+.6+i*.08:.2f}s'/></g>")
+    if not top:
+        rows = f"<text x='24' y='120' class='t' font-size='15' fill='{C['mute']}'>syncing from your repos…</text>"
+    inner = (label(24, 38, "top languages") + f"<g class='grow' style='animation-delay:{delay0+.4}s'>{seg}</g>" + rows
+             + f"<text x='24' y='{h-22}' class='m' font-size='11' fill='{C['mute']}'>each repo counts equally</text>")
+    return tile(x_off, 0, w, h, inner=inner, delay=delay0 + .1)
+
+def activity(data):
+    mode = CFG["activity"]
+    if mode == "side":
+        lw = 588
+        b1, h1 = _three_months(data, 0, x_off=0, w=lw)
+        bl = _langs_tall(data, lw + 12, W - lw - 12, h1)
+        b2, h2 = _full_year(data, h1 + 12, delay0=.3)
+        body, h = b1 + bl + b2, h1 + 12 + h2
+    elif mode == "3months":
+        body, h = _three_months(data, 0)
+    elif mode == "year":
+        body, h = _full_year(data, 0)
+    else:
+        b1, h1 = _three_months(data, 0)
+        b2, h2 = _full_year(data, h1 + 12, delay0=.3)
+        body, h = b1 + b2, h1 + 12 + h2
+    css = ".cell{opacity:0;animation:pop .45s cubic-bezier(.2,.9,.3,1.2) forwards}@keyframes pop{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:none}}.cell{transform-box:fill-box;transform-origin:center}"
+    css += ".grow{transform-box:fill-box;transform-origin:0 50%;animation:g 1s cubic-bezier(.2,.8,.2,1) both}@keyframes g{from{transform:scaleX(0)}}"
+    save("activity.svg", svg(h, body, ("SG", "JB", "UB"), css))
+
+def langs_wide(data):
+    tot = sum(v[0] for v in data["langs"].values()) or 1
+    top = [kv for kv in sorted(data["langs"].items(), key=lambda kv: -kv[1][0]) if kv[1][0] / tot >= .005][:6]
+    h = 150; barw = W - 48; x0 = 24; seg = ""
+    s6 = sum(v[1][0] for v in top) or 1
+    for nm, (sz, col) in top:
+        pw = barw * sz / s6
+        seg += f"<rect x='{x0:.1f}' y='60' width='{max(pw-3,1):.1f}' height='12' rx='4' fill='{col}'/>"; x0 += pw
+    items = ""
+    cw = (W - 48) / 3
+    for i, (nm, (sz, col)) in enumerate(top):
+        x = 24 + (i % 3) * cw; y = 106 + (i // 3) * 28
+        items += (f"<g class='in' style='animation-delay:{.4+i*.06:.2f}s'><circle cx='{x+6}' cy='{y-5}' r='5' fill='{col}'/>"
+                  f"<text x='{x+20}' y='{y}' class='t' font-size='15' fill='{C['text']}'>{esc(nm)}</text>"
+                  f"<text x='{x+cw-24}' y='{y}' text-anchor='end' class='m' font-size='13' fill='{C['mute']}'>{100*sz/tot:.1f}%</text></g>")
+    if not top:
+        items = f"<text x='24' y='112' class='t' font-size='15' fill='{C['mute']}'>syncing from your repos…</text>"
+    inner = (label(24, 38, "top languages · each repo counts equally")
+             + f"<g class='grow'>{seg}</g>" + items)
+    css = ".grow{transform-box:fill-box;transform-origin:0 50%;animation:g 1s .2s cubic-bezier(.2,.8,.2,1) both}@keyframes g{from{transform:scaleX(0)}}"
+    save("langs.svg", svg(h, tile(0, 0, W, h, inner=inner), ("SG", "JB"), css))
+
 def buttons():
     bw, bh = 168, 48
     spec = [("linkedin", "LinkedIn ↗", C["purple"], "#111"), ("email", "Email ↗", C["chip"], C["text"]),
@@ -360,7 +481,9 @@ def main():
     else:
         print("no PROFILE_TOKEN: writing 'sync pending' placeholders (no invented numbers)")
         data = pending_data()
-    hero(data); stats(data); city_and_langs(data); stack(); quotes(); buttons()
+    hero(data); stats(data); activity(data)
+    if CFG["activity"] != "side": langs_wide(data)   # in 'side' layout languages live inside activity.svg
+    stack(); quotes(); buttons()
 
 if __name__ == "__main__":
     main()
