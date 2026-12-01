@@ -144,10 +144,14 @@ def fetch_live(token, login):
     while True:
         r = gql(token, Q_LANG, {"login": login, "after": after})["user"]["repositories"]
         for n in r["nodes"]:
-            for e in n["languages"]["edges"]:
+            edges = [e for e in n["languages"]["edges"] if e["node"]["name"] not in CFG["exclude_langs"]]
+            repo_total = sum(e["size"] for e in edges)
+            if not repo_total: continue
+            # every repo gets an equal vote: add its language SHARES, not raw bytes,
+            # so one repo full of big HTML/data files can't dominate the tile
+            for e in edges:
                 nm = e["node"]["name"]
-                if nm in CFG["exclude_langs"]: continue
-                langs.setdefault(nm, [0, e["node"]["color"] or "#8a86a6"])[0] += e["size"]
+                langs.setdefault(nm, [0, e["node"]["color"] or "#8a86a6"])[0] += e["size"] / repo_total
         if not r["pageInfo"]["hasNextPage"]: break
         after = r["pageInfo"]["endCursor"]
     return dict(year=now.year, total=cc["contributionCalendar"]["totalContributions"],
@@ -281,7 +285,7 @@ def city_and_langs(data):
               f"<text x='24' y='{h-26}' class='m' font-size='10' fill='{C['mute']}'>private work = counts only</text>")
     # languages
     tot = sum(v[0] for v in data["langs"].values()) or 1
-    top6 = sorted(data["langs"].items(), key=lambda kv: -kv[1][0])[:6]
+    top6 = [kv for kv in sorted(data["langs"].items(), key=lambda kv: -kv[1][0]) if kv[1][0] / tot >= .005][:6]
     rw = W - lw - 12
     seg, x0, rows = "", 24, ""
     barw = rw - 48
@@ -296,7 +300,7 @@ def city_and_langs(data):
                  f"<rect x='44' y='{y+9}' width='{(rw-68)*sz/top6[0][1][0]:.1f}' height='3' rx='1.5' fill='{col}' opacity='.5' class='grow' style='animation-delay:{.6+i*.08:.2f}s'/></g>")
     if not top6:
         rows = f"<text x='24' y='120' class='t' font-size='15' fill='{C['mute']}'>syncing from your repos…</text>"
-    rightin = label(24, 38, "top languages") + f"<g class='grow' style='animation-delay:.4s'>{seg}</g>" + rows
+    rightin = label(24, 38, "top languages · per repo") + f"<g class='grow' style='animation-delay:.4s'>{seg}</g>" + rows
     if data.get("pending"):
         leftin += f"<text x='{lw/2}' y='{h/2+10}' text-anchor='middle' class='m' font-size='13' fill='{C['sub']}'>first sync pending, real data arrives after the workflow runs</text>"
     body = tile(0, 0, lw, h, inner=leftin, delay=.05) + tile(lw + 12, 0, rw, h, inner=rightin, delay=.15)
