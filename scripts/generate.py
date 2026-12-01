@@ -397,6 +397,14 @@ def _full_year(data, y_off, delay0=0):
     parts.append(_legend(W - 24, h - 22))
     return tile(0, y_off, W, h, inner="".join(parts), delay=delay0), h
 
+LANG_ICONS = ICONS.pop("_languages", {})
+LANG_LIFT = {"CSS": "#8f6bd8", "Rust": "#dea584"}   # dark brand colours made readable on the dark tile
+
+def lang_logo(name, x, y, size, col):
+    if name not in LANG_ICONS:   # no logo available -> small coloured dot
+        return f"<circle cx='{x+size/2}' cy='{y+size/2}' r='{size/3}' fill='{col}'/>"
+    return f"<path transform='translate({x},{y}) scale({size/24:.4f})' d='{LANG_ICONS[name]}' fill='{LANG_LIFT.get(name, col)}'/>"
+
 def _langs_tall(data, x_off, w, h, delay0=0):
     tot = sum(v[0] for v in data["langs"].values()) or 1
     top = [kv for kv in sorted(data["langs"].items(), key=lambda kv: -kv[1][0]) if kv[1][0] / tot >= .005][:7]
@@ -405,13 +413,15 @@ def _langs_tall(data, x_off, w, h, delay0=0):
     for nm, (sz, col) in top:
         pw = barw * sz / s6
         seg += f"<rect x='{x0:.1f}' y='62' width='{max(pw-2,1):.1f}' height='10' rx='3' fill='{col}'/>"; x0 += pw
-    gap = min(44, (h - 130) / max(len(top), 1))
+    gap = min(46, (h - 130) / max(len(top), 1))
     for i, (nm, (sz, col)) in enumerate(top):
         y = 112 + i * gap
-        rows += (f"<g class='in' style='animation-delay:{delay0+.5+i*.08:.2f}s'><circle cx='30' cy='{y-5}' r='5' fill='{col}'/>"
-                 f"<text x='44' y='{y}' class='t' font-size='15' fill='{C['text']}'>{esc(nm)}</text>"
+        rows += (f"<g class='in' style='animation-delay:{delay0+.5+i*.08:.2f}s'><circle cx='28' cy='{y-5}' r='4' fill='{col}'/>"
+                 f"<rect x='40' y='{y-19}' width='28' height='28' rx='8' fill='{col}' fill-opacity='.13'/>"
+                 + lang_logo(nm, 46, y - 13, 16, col) +
+                 f"<text x='78' y='{y}' class='t' font-size='15.5' fill='{C['text']}'>{esc(nm)}</text>"
                  f"<text x='{w-24}' y='{y}' text-anchor='end' class='m' font-size='13' fill='{C['mute']}'>{100*sz/tot:.1f}%</text>"
-                 f"<rect x='44' y='{y+9}' width='{(w-68)*sz/top[0][1][0]:.1f}' height='3' rx='1.5' fill='{col}' opacity='.5' class='grow' style='animation-delay:{delay0+.6+i*.08:.2f}s'/></g>")
+                 f"<rect x='78' y='{y+10}' width='{(w-102)*sz/top[0][1][0]:.1f}' height='3' rx='1.5' fill='{col}' opacity='.55' class='grow' style='animation-delay:{delay0+.6+i*.08:.2f}s'/></g>")
     if not top:
         rows = f"<text x='24' y='120' class='t' font-size='15' fill='{C['mute']}'>syncing from your repos…</text>"
     inner = (label(24, 38, "top languages") + f"<g class='grow' style='animation-delay:{delay0+.4}s'>{seg}</g>" + rows
